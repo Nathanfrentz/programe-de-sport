@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tracker — Recomposition Corporelle</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0f0f0e;
+    --surface: #1a1a18;
+    --surface2: #242420;
+    --border: #2e2e2a;
+    --accent: #c8f060;
+    --accent2: #60f0b8;
+    --text: #f0ede8;
+    --muted: #888880;
+    --danger: #f06060;
+    --warn: #f0b860;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+  }
+  .header-left p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn-export {
+    background: var(--accent);
+    color: #0f0f0e;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: opacity 0.15s;
+  }
+  .btn-export:hover { opacity: 0.85; }
+
+  .container { max-width: 780px; margin: 0 auto; padding: 1.5rem; }
+
+  /* WEEK TABS */
+  .week-nav {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1.5rem;
+    background: var(--surface);
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .week-tab {
+    flex: 1;
+    padding: 8px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .week-tab.active {
+    background: var(--accent);
+    color: #0f0f0e;
+  }
+  .week-tab .w-prog {
+    display: block;
+    font-size: 10px;
+    margin-top: 2px;
+    opacity: 0.7;
+  }
+
+  /* DAY TABS */
+  .day-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+  }
+  .day-tab {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .day-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(200,240,96,0.08);
+  }
+  .day-tab .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    display: inline-block;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+
+  /* SESSION CARD */
+  .session-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .session-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .session-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text);
+  }
+  .session-focus { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .session-status {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .session-status.done { border-color: var(--accent2); color: var(--accent2); background: rgba(96,240,184,0.08); }
+
+  /* EXERCISE ROW */
+  .exo-block {
+    border-top: 1px solid var(--border);
+    padding: 12px 0;
+  }
+  .exo-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .exo-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .exo-target {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .badge-adapt {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(240,184,96,0.15);
+    color: var(--warn);
+    margin-left: 6px;
+  }
+
+  /* SETS */
+  .sets-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .set-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+  }
+  .set-label { font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+  .set-inputs { display: flex; gap: 4px; align-items: center; justify-content: center; }
+  .set-inputs input {
+    width: 44px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    padding: 4px 2px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .set-inputs input:focus { border-color: var(--accent); }
+  .set-inputs input.filled { border-color: var(--accent2); color: var(--accent2); }
+  .set-sep { font-size: 10px; color: var(--muted); }
+  .set-units { font-size: 9px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-around; }
+
+  .exo-notes {
+    margin-top: 8px;
+  }
+  .exo-notes input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 10px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+  }
+  .exo-notes input:focus { border-color: var(--border); color: var(--text); }
+
+  /* COMPLETE BTN */
+  .btn-complete {
+    width: 100%;
+    margin-top: 1rem;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .btn-complete:hover { background: rgba(200,240,96,0.1); }
+  .btn-complete.done-btn { background: rgba(200,240,96,0.1); }
+
+  /* PROGRESS BAR */
+  .progress-section { margin-bottom: 1.5rem; }
+  .progress-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .progress-bar { height: 6px; background: var(--surface2); border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 999px; transition: width 0.4s ease; }
+
+  /* STATS WEEK */
+  .week-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 600; color: var(--accent); }
+  .stat-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* TIP */
+  .tip {
+    background: var(--surface2);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 1rem;
+  }
+  .tip strong { color: var(--text); }
+
+  /* RESET */
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+    margin-top: 1rem;
+  }
+  .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  .pane { display: none; }
+  .pane.on { display: block; }
+
+  /* PDF ONLY */
+  @media print {
+    body { background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Tracker Recomposition</h1>
+    <p id="header-sub">Semaine 1 de 4 · Chargement...</p>
+  </div>
+  <button class="btn-export" onclick="exportPDF()">⬇ Export PDF 4 semaines</button>
+</div>
+
+<div class="container">
+
+  <!-- PROGRESS -->
+  <div class="progress-section">
+    <div class="progress-label">
+      <span>Progression globale (4 semaines)</span>
+      <span id="global-pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="global-bar" style="width:0%"></div></div>
+  </div>
+
+  <!-- WEEK STATS -->
+  <div class="week-stats">
+    <div class="stat-card">
+      <div class="stat-label">Séances complétées</div>
+      <div class="stat-val" id="stat-done">0</div>
+      <div class="stat-sub">sur 16 au total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Cette semaine</div>
+      <div class="stat-val" id="stat-week">0/4</div>
+      <div class="stat-sub">séances</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Données saisies</div>
+      <div class="stat-val" id="stat-sets">0</div>
+      <div class="stat-sub">séries enregistrées</div>
+    </div>
+  </div>
+
+  <!-- WEEK NAV -->
+  <div class="week-nav" id="week-nav"></div>
+
+  <!-- DAY TABS -->
+  <div class="day-tabs" id="day-tabs"></div>
+
+  <!-- PANES -->
+  <div id="panes-container"></div>
+
+</div>
+
+<script>
+const PROGRAM = {
+  push: {
+    title: "Push — Pectoraux, épaules, triceps",
+    focus: "Lundi · 4 séries · Repos 90s · Charge progressive",
+    tip: "Note cheville : tous les exercices sont allongés ou assis. Aucune charge axiale.",
+    exercises: [
+      { name: "Développé couché barre", target: "4 × 6–8 reps", sets: 4 },
+      { name: "Développé incliné haltères", target: "4 × 8–10 reps", sets: 4 },
+      { name: "Élévations latérales haltères", target: "3 × 12–15 reps", sets: 3 },
+      { name: "Développé militaire haltères", target: "3 × 8–10 reps", sets: 3 },
+      { name: "Dips lestés ou barre EZ triceps", target: "3 × 10–12 reps", sets: 3 },
+      { name: "Cable crossover ou pec deck", target: "3 × 12–15 reps", sets: 3 },
+    ]
+  },
+  pull: {
+    title: "Pull — Dos, biceps, arrière épaules",
+    focus: "Mardi · 4 séries · Repos 90s · Amplitude maximale",
+    tip: "Si tu stagnes sur les tractions, ajoute une série de lat pulldown en finition.",
+    exercises: [
+      { name: "Tractions lestées ou assistées", target: "4 × 5–8 reps", sets: 4 },
+      { name: "Rowing barre Yates", target: "4 × 8–10 reps", sets: 4 },
+      { name: "Tirage poulie haute prise serrée", target: "3 × 10–12 reps", sets: 3 },
+      { name: "Rowing haltère unilatéral", target: "3 × 10–12 reps", sets: 3 },
+      { name: "Curl barre EZ", target: "3 × 8–10 reps", sets: 3 },
+      { name: "Face pull câble + oiseau haltères", target: "3 × 15 reps", sets: 3 },
+    ]
+  },
+  jambes: {
+    title: "Jambes — Adaptée cheville gauche",
+    focus: "Jeudi · Repos 2 min · Cheville neutre sur tous les exercices",
+    tip: "Si le RDL génère une gêne à la cheville, remplace par du leg curl assis.",
+    exercises: [
+      { name: "Presse à cuisses", target: "4 × 8–10 reps", sets: 4, adapt: true },
+      { name: "Leg extension", target: "4 × 12–15 reps", sets: 4, adapt: true },
+      { name: "Leg curl couché", target: "4 × 10–12 reps", sets: 4, adapt: true },
+      { name: "Romanian Deadlift (RDL)", target: "3 × 8–10 reps", sets: 3 },
+      { name: "Hip thrust barre ou haltères", target: "3 × 12 reps", sets: 3, adapt: true },
+      { name: "Abductions machine", target: "3 × 15 reps", sets: 3 },
+    ]
+  },
+  full: {
+    title: "Full Body — Force & métabolisme",
+    focus: "Samedi · Tempo 3-1-1 · Repos 60–90s · ~55 min",
+    tip: "Séance plus légère en intensité mais stimule tout le corps pour booster le métabolisme.",
+    exercises: [
+      { name: "Développé couché haltères", target: "3 × 8 reps", sets: 3 },
+      { name: "Tirage horizontal câble", target: "3 × 10 reps", sets: 3 },
+      { name: "Presse à cuisses (70% charge jambes)", target: "3 × 12 reps", sets: 3, adapt: true },
+      { name: "Superset : curl barre + extension triceps", target: "3 × 12 reps chaque", sets: 3 },
+      { name: "Gainage planche + crunchs câble", target: "3 × 30s + 3 × 15 reps", sets: 3 },
+    ]
+  }
+};
+
+const DAYS = ['push','pull','jambes','full'];
+const DAY_LABELS = { push:'Lundi — Push', pull:'Mardi — Pull', jambes:'Jeudi — Jambes', full:'Samedi — Full' };
+const WEEKS = 4;
+
+let currentWeek = 1;
+let currentDay = 'push';
+
+function storageKey(week, day, exoIdx, setIdx, field) {
+  return `prog_w${week}_${day}_e${exoIdx}_s${setIdx}_${field}`;
+}
+function noteKey(week, day, exoIdx) {
+  return `prog_w${week}_${day}_e${exoIdx}_note`;
+}
+function doneKey(week, day) {
+  return `prog_w${week}_${day}_done`;
+}
+
+function getVal(key) { return localStorage.getItem(key) || ''; }
+function setVal(key, val) { localStorage.setItem(key, val); }
+
+function isSessionDone(week, day) { return getVal(doneKey(week, day)) === '1'; }
+function markDone(week, day, done) { setVal(doneKey(week, day), done ? '1' : '0'); }
+
+function countCompletedSessions() {
+  let count = 0;
+  for(let w=1;w<=WEEKS;w++) for(let d of DAYS) if(isSessionDone(w,d)) count++;
+  return count;
+}
+function countWeekSessions(week) {
+  return DAYS.filter(d => isSessionDone(week, d)).length;
+}
+function countFilledSets() {
+  let count = 0;
+  for(let w=1;w<=WEEKS;w++) {
+    for(let d of DAYS) {
+      const exos = PROGRAM[d].exercises;
+      for(let ei=0;ei<exos.length;ei++) {
+        for(let si=0;si<exos[ei].sets;si++) {
+          const reps = getVal(storageKey(w,d,ei,si,'reps'));
+          const poids = getVal(storageKey(w,d,ei,si,'poids'));
+          if(reps || poids) count++;
+        }
+      }
+    }
+  }
+  return count;
+}
+
+function updateStats() {
+  const done = countCompletedSessions();
+  const weekDone = countWeekSessions(currentWeek);
+  const sets = countFilledSets();
+  const pct = Math.round((done / 16) * 100);
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-week').textContent = weekDone + '/4';
+  document.getElementById('stat-sets').textContent = sets;
+  document.getElementById('global-bar').style.width = pct + '%';
+  document.getElementById('global-pct').textContent = pct + '%';
+  document.getElementById('header-sub').textContent = `Semaine ${currentWeek} de 4 · ${done}/16 séances complétées`;
+}
+
+function buildWeekNav() {
+  const nav = document.getElementById('week-nav');
+  nav.innerHTML = '';
+  for(let w=1;w<=WEEKS;w++) {
+    const done = countWeekSessions(w);
+    const btn = document.createElement('button');
+    btn.className = 'week-tab' + (w === currentWeek ? ' active' : '');
+    btn.innerHTML = `Semaine ${w}<span class="w-prog">${done}/4 séances</span>`;
+    btn.onclick = () => { currentWeek = w; render(); };
+    nav.appendChild(btn);
+  }
+}
+
+function buildDayTabs() {
+  const tabs = document.getElementById('day-tabs');
+  tabs.innerHTML = '';
+  for(let d of DAYS) {
+    const done = isSessionDone(currentWeek, d);
+    const btn = document.createElement('button');
+    btn.className = 'day-tab' + (d === currentDay ? ' active' : '');
+    btn.innerHTML = DAY_LABELS[d] + (done ? '<span class="dot"></span>' : '');
+    btn.onclick = () => { currentDay = d; render(); };
+    tabs.appendChild(btn);
+  }
+}
+
+function buildPanes() {
+  const container = document.getElementById('panes-container');
+  container.innerHTML = '';
+
+  for(let d of DAYS) {
+    const prog = PROGRAM[d];
+    const done = isSessionDone(currentWeek, d);
+    const div = document.createElement('div');
+    div.className = 'pane' + (d === currentDay ? ' on' : '');
+    div.id = 'pane-' + d;
+
+    let html = `
+      <div class="session-card">
+        <div class="session-header">
+          <div>
+            <div class="session-title">${prog.title}</div>
+            <div class="session-focus">${prog.focus}</div>
+          </div>
+          <div class="session-status ${done ? 'done' : ''}">${done ? '✓ Complétée' : 'À faire'}</div>
+        </div>
+    `;
+
+    for(let ei=0; ei<prog.exercises.length; ei++) {
+      const exo = prog.exercises[ei];
+      html += `<div class="exo-block">
+        <div class="exo-name-row">
+          <span class="exo-name">${exo.name}${exo.adapt ? '<span class="badge-adapt">adapté cheville</span>' : ''}</span>
+          <span class="exo-target">${exo.target}</span>
+        </div>
+        <div class="sets-grid">`;
+
+      for(let si=0; si<exo.sets; si++) {
+        const repsKey = storageKey(currentWeek, d, ei, si, 'reps');
+        const poidsKey = storageKey(currentWeek, d, ei, si, 'poids');
+        const repsVal = getVal(repsKey);
+        const poidsVal = getVal(poidsKey);
+        html += `
+          <div class="set-item">
+            <div class="set-label">Série ${si+1}</div>
+            <div class="set-inputs">
+              <input type="number" min="0" max="99" placeholder="—" 
+                value="${repsVal}" 
+                class="${repsVal ? 'filled' : ''}"
+                id="inp_${currentWeek}_${d}_${ei}_${si}_reps"
+                onchange="saveInput('${repsKey}',this,'${currentWeek}','${d}')"
+                oninput="this.classList.toggle('filled',this.value!='')">
+              <span class="set-sep">×</span>
+              <input type="number" min="0" max="999" placeholder="—"
+                value="${poidsVal}"
+                class="${poidsVal ? 'filled' : ''}"
+                id="inp_${currentWeek}_${d}_${ei}_${si}_poids"
+                onchange="saveInput('${poidsKey}',this,'${currentWeek}','${d}')"
+                oninput="this.classList.toggle('filled',this.value!='')">
+            </div>
+            <div class="set-units"><span>reps</span><span>kg</span></div>
+          </div>`;
+      }
+
+      const noteVal = getVal(noteKey(currentWeek, d, ei));
+      html += `</div>
+        <div class="exo-notes">
+          <input type="text" placeholder="Note (sensation, difficulté...)" 
+            value="${noteVal}"
+            onchange="setVal('${noteKey(currentWeek, d, ei)}', this.value)">
+        </div>
+      </div>`;
+    }
+
+    html += `
+        <button class="btn-complete ${done ? 'done-btn' : ''}" onclick="toggleDone('${d}')">
+          ${done ? '✓ Séance marquée comme complétée — cliquer pour annuler' : '✓ Marquer la séance comme complétée'}
+        </button>
+      </div>
+      <div class="tip"><strong>Conseil :</strong> ${prog.tip}</div>
+      <button class="btn-danger" onclick="resetSession('${d}')">Réinitialiser cette séance</button>
+    `;
+
+    div.innerHTML = html;
+    container.appendChild(div);
+  }
+}
+
+function saveInput(key, input, week, day) {
+  setVal(key, input.value);
+  updateStats();
+}
+
+function toggleDone(day) {
+  const wasDone = isSessionDone(currentWeek, day);
+  markDone(currentWeek, day, !wasDone);
+  render();
+}
+
+function resetSession(day) {
+  if(!confirm(`Réinitialiser toutes les données de cette séance ?`)) return;
+  const exos = PROGRAM[day].exercises;
+  for(let ei=0;ei<exos.length;ei++) {
+    for(let si=0;si<exos[ei].sets;si++) {
+      localStorage.removeItem(storageKey(currentWeek,day,ei,si,'reps'));
+      localStorage.removeItem(storageKey(currentWeek,day,ei,si,'poids'));
+    }
+    localStorage.removeItem(noteKey(currentWeek,day,ei));
+  }
+  localStorage.removeItem(doneKey(currentWeek,day));
+  render();
+}
+
+function render() {
+  buildWeekNav();
+  buildDayTabs();
+  buildPanes();
+  updateStats();
+}
+
+// ─── PDF EXPORT ───────────────────────────────────────────────
+function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+  const W = 210, ML = 15, MR = 15, TW = W - ML - MR;
+  let y = 20;
+
+  const colors = {
+    bg: [15,15,14],
+    accent: [200,240,96],
+    text: [240,237,232],
+    muted: [136,136,128],
+    surface: [26,26,24],
+    border: [46,46,42],
+  };
+
+  function newPage() {
+    doc.addPage();
+    y = 20;
+    // header on each page
+    doc.setFillColor(...colors.surface);
+    doc.rect(0,0,210,14,'F');
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...colors.accent);
+    doc.text('TRACKER RECOMPOSITION CORPORELLE', ML, 9);
+    doc.setFont('helvetica','normal');
+    doc.setTextColor(...colors.muted);
+    doc.text(`Rapport 4 semaines — ${new Date().toLocaleDateString('fr-FR')}`, 210-ML, 9, {align:'right'});
+    y = 22;
+  }
+
+  function checkY(needed) {
+    if(y + needed > 278) newPage();
+  }
+
+  // ── COVER PAGE ──
+  doc.setFillColor(15,15,14);
+  doc.rect(0,0,210,297,'F');
+
+  doc.setFillColor(200,240,96);
+  doc.rect(0,0,210,4,'F');
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(28);
+  doc.setTextColor(200,240,96);
+  doc.text('RAPPORT D\'ENTRAÎNEMENT', ML, 55);
+
+  doc.setFontSize(14);
+  doc.setTextColor(240,237,232);
+  doc.text('Recomposition Corporelle — 4 Semaines', ML, 68);
+
+  doc.setFontSize(11);
+  doc.setTextColor(136,136,128);
+  doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR', {day:'numeric',month:'long',year:'numeric'})}`, ML, 80);
+
+  // stats box
+  const totalDone = countCompletedSessions();
+  const totalSets = countFilledSets();
+  const pct = Math.round((totalDone/16)*100);
+
+  doc.setFillColor(26,26,24);
+  doc.roundedRect(ML, 100, TW, 60, 4, 4, 'F');
+  doc.setFillColor(46,46,42);
+  doc.roundedRect(ML, 100, TW, 60, 4, 4, 'S');
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(36);
+  doc.setTextColor(200,240,96);
+  doc.text(`${totalDone}/16`, ML+15, 128);
+  doc.setFontSize(10);
+  doc.setTextColor(136,136,128);
+  doc.text('séances complétées', ML+15, 136);
+
+  doc.setFontSize(36);
+  doc.setTextColor(96,240,184);
+  doc.text(`${pct}%`, ML+85, 128);
+  doc.setFontSize(10);
+  doc.setTextColor(136,136,128);
+  doc.text('objectif atteint', ML+85, 136);
+
+  doc.setFontSize(36);
+  doc.setTextColor(240,184,96);
+  doc.text(`${totalSets}`, ML+145, 128);
+  doc.setFontSize(10);
+  doc.setTextColor(136,136,128);
+  doc.text('séries saisies', ML+145, 136);
+
+  // programme info
+  doc.setFontSize(10);
+  doc.setTextColor(136,136,128);
+  doc.text('Méthode : PPL + Full Body · 4 séances/semaine · Adapté cheville gauche', ML, 185);
+  doc.text('Objectif : Recomposition corporelle (prise de muscle + perte de gras)', ML, 193);
+
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  doc.setTextColor(46,46,42);
+  doc.text('Ce rapport a été généré automatiquement depuis le tracker d\'entraînement.', ML, 280);
+  doc.text('À transmettre à votre coach pour évaluation et ajustement du programme.', ML, 286);
+
+  // ── DATA PAGES ──
+  for(let w=1;w<=WEEKS;w++) {
+    newPage();
+
+    // Week title
+    doc.setFillColor(200,240,96);
+    doc.rect(ML, y-2, TW, 10, 'F');
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(12);
+    doc.setTextColor(15,15,14);
+    doc.text(`SEMAINE ${w}`, ML+4, y+5.5);
+
+    const weekDone = countWeekSessions(w);
+    doc.setFontSize(9);
+    doc.text(`${weekDone}/4 séances complétées`, W-MR-4, y+5.5, {align:'right'});
+    y += 16;
+
+    for(let d of DAYS) {
+      const prog = PROGRAM[d];
+      const done = isSessionDone(w, d);
+
+      checkY(20);
+
+      // Day header
+      doc.setFillColor(26,26,24);
+      doc.roundedRect(ML, y, TW, 10, 2, 2, 'F');
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(10);
+      doc.setTextColor(240,237,232);
+      doc.text(DAY_LABELS[d], ML+4, y+6.5);
+      if(done) {
+        doc.setTextColor(96,240,184);
+        doc.text('✓ Complétée', W-MR-4, y+6.5, {align:'right'});
+      } else {
+        doc.setTextColor(136,136,128);
+        doc.text('Non complétée', W-MR-4, y+6.5, {align:'right'});
+      }
+      y += 13;
+
+      // Exercises
+      for(let ei=0; ei<prog.exercises.length; ei++) {
+        const exo = prog.exercises[ei];
+        checkY(28);
+
+        // exo name
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(9);
+        doc.setTextColor(200,240,96);
+        doc.text(exo.name, ML+2, y);
+        doc.setFont('helvetica','normal');
+        doc.setTextColor(136,136,128);
+        doc.text(exo.target, W-MR-2, y, {align:'right'});
+        y += 5;
+
+        // sets
+        const setW = TW / exo.sets;
+        for(let si=0; si<exo.sets; si++) {
+          const reps = getVal(storageKey(w,d,ei,si,'reps')) || '—';
+          const poids = getVal(storageKey(w,d,ei,si,'poids')) || '—';
+          const sx = ML + si*setW;
+
+          doc.setFillColor(26,26,24);
+          doc.roundedRect(sx+1, y-1, setW-2, 11, 1.5, 1.5, 'F');
+
+          doc.setFont('helvetica','normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(136,136,128);
+          doc.text(`Série ${si+1}`, sx+setW/2, y+2.5, {align:'center'});
+
+          doc.setFont('helvetica','bold');
+          doc.setFontSize(9);
+          const hasData = reps !== '—' || poids !== '—';
+          doc.setTextColor(hasData ? 96 : 136, hasData ? 240 : 136, hasData ? 184 : 128);
+          doc.text(`${reps} reps × ${poids} kg`, sx+setW/2, y+8, {align:'center'});
+        }
+        y += 14;
+
+        // note
+        const note = getVal(noteKey(w,d,ei));
+        if(note) {
+          checkY(7);
+          doc.setFont('helvetica','italic');
+          doc.setFontSize(8);
+          doc.setTextColor(136,136,128);
+          doc.text(`↳ ${note}`, ML+4, y);
+          y += 6;
+        }
+      }
+      y += 6;
+    }
+  }
+
+  // ── EVALUATION PAGE ──
+  newPage();
+  doc.setFillColor(200,240,96);
+  doc.rect(ML, y-2, TW, 10, 'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15,15,14);
+  doc.text('NOTES D\'ÉVALUATION POUR LE COACH', ML+4, y+5.5);
+  y += 18;
+
+  const sections = [
+    'Ressenti général sur les 4 semaines',
+    'Exercices les plus difficiles',
+    'Exercices avec progression notable',
+    'Douleurs ou gênes ressenties (cheville, épaules...)',
+    'Qualité du sommeil et récupération',
+    'Alimentation et hydratation',
+    'Objectifs pour les 4 prochaines semaines',
+  ];
+
+  for(let s of sections) {
+    checkY(22);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(9);
+    doc.setTextColor(200,240,96);
+    doc.text(s, ML, y);
+    y += 4;
+    doc.setFillColor(26,26,24);
+    doc.roundedRect(ML, y, TW, 12, 1.5, 1.5, 'F');
+    y += 18;
+  }
+
+  doc.save(`rapport_entrainement_4semaines_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+// ── INIT ──
+render();
+</script>
+</body>
+</html>
